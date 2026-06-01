@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MTF Dashboard — Indicateur TradingView Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#020508;
+  --bg2:#080f1a;
+  --bg3:#0c1825;
+  --accent:#00d4ff;
+  --accent2:#0099cc;
+  --green:#00ff88;
+  --red:#ff4455;
+  --amber:#ffaa00;
+  --white:#f0f4ff;
+  --muted:#6b8aaa;
+  --muted2:#3d5470;
+  --border:rgba(0,212,255,0.08);
+  --border2:rgba(0,212,255,0.18);
+  --font:'Space Grotesk',sans-serif;
+  --serif:'Instrument Serif',serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--white);font-family:var(--font);overflow-x:hidden}
+
+/* ── ORBES FLOUS (remplace le canvas lourd) ── */
+.orb-wrap{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:0.18;animation:drift 18s ease-in-out infinite}
+.orb1{width:600px;height:600px;background:radial-gradient(circle,#00d4ff,transparent 70%);top:-200px;left:-150px;animation-duration:22s}
+.orb2{width:500px;height:500px;background:radial-gradient(circle,#0044aa,transparent 70%);bottom:-150px;right:-100px;animation-duration:28s;animation-delay:-8s}
+.orb3{width:350px;height:350px;background:radial-gradient(circle,#00ff88,transparent 70%);top:40%;left:60%;animation-duration:20s;animation-delay:-4s;opacity:0.09}
+@keyframes drift{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(40px,-30px) scale(1.05)}66%{transform:translate(-20px,40px) scale(0.97)}}
+
+/* GRID OVERLAY */
+.grid-bg{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(0,212,255,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.025) 1px,transparent 1px);
+  background-size:60px 60px;
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 0%,transparent 100%)
+}
+
+/* CURSOR — desktop only */
+#cursor{position:fixed;width:12px;height:12px;background:var(--accent);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:width .2s,height .2s;mix-blend-mode:difference}
+#cursor-ring{position:fixed;width:36px;height:36px;border:1px solid rgba(0,212,255,0.4);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:width .3s,height .3s}
+@media(hover:none){#cursor,#cursor-ring{display:none}body{cursor:auto}}
+
+section,nav,footer{position:relative;z-index:1}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:14px 0;transition:background .3s,border-color .3s}
+nav.scrolled{background:rgba(2,5,8,0.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border)}
+.nav-inner{max-width:1200px;margin:0 auto;padding:0 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.nav-logo{display:flex;align-items:center;gap:10px;text-decoration:none;flex-shrink:0}
+.logo-mark{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.logo-mark::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent,rgba(255,255,255,0.2))}
+.logo-mark svg{width:18px;height:18px;fill:white;position:relative;z-index:1}
+.logo-text{font-weight:700;font-size:16px;letter-spacing:-0.02em;color:var(--white)}
+.logo-text span{color:var(--accent)}
+.nav-links{display:flex;align-items:center;gap:28px}
+.nav-links a{font-size:14px;color:var(--muted);text-decoration:none;transition:color .2s;white-space:nowrap}
+.nav-links a:hover{color:var(--white)}
+.nav-btn{background:transparent;border:1px solid var(--border2);color:var(--accent);font-size:13px;font-weight:500;padding:8px 18px;border-radius:100px;text-decoration:none;transition:all .2s;white-space:nowrap;flex-shrink:0}
+.nav-btn:hover{background:rgba(0,212,255,0.08)}
+
+/* HERO */
+.hero{min-height:100svh;display:flex;align-items:center;padding:100px 0 60px}
+.hero-inner{max-width:1200px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+.hero-left{opacity:0;transform:translateX(-30px)}
+.hero-left.in{animation:slideRight .8s cubic-bezier(.22,1,.36,1) forwards}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent);margin-bottom:24px}
+.eyebrow-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,255,136,0.4)}50%{opacity:0.6;box-shadow:0 0 0 6px rgba(0,255,136,0)}}
+.hero h1{font-size:clamp(36px,5vw,68px);font-weight:700;line-height:1.06;letter-spacing:-0.04em;margin-bottom:20px}
+.hero h1 em{font-style:normal;font-family:var(--serif);color:var(--accent)}
+.hero h1 .line-2{display:block;color:rgba(240,244,255,0.45)}
+.hero-desc{font-size:16px;color:var(--muted);line-height:1.7;max-width:460px;margin-bottom:36px}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap}
+.btn-main{display:inline-flex;align-items:center;gap:10px;background:var(--accent);color:#000;font-weight:600;font-size:15px;padding:14px 28px;border-radius:100px;text-decoration:none;border:none;cursor:pointer;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;-webkit-tap-highlight-color:transparent}
+.btn-main:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(0,212,255,0.3)}
+.btn-main:active{transform:translateY(0)}
+.btn-out{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--border2);color:var(--muted);font-size:15px;padding:14px 26px;border-radius:100px;text-decoration:none;transition:all .2s;-webkit-tap-highlight-color:transparent}
+.btn-out:hover{border-color:rgba(0,212,255,0.4);color:var(--white)}
+.hero-trust{display:flex;align-items:center;gap:16px;margin-top:28px;flex-wrap:wrap}
+.trust-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted2)}
+.trust-icon{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0}
+.trust-icon.g{background:rgba(0,255,136,0.15);color:var(--green)}
+.trust-icon.b{background:rgba(0,212,255,0.15);color:var(--accent)}
+
+/* HERO RIGHT */
+.hero-right{opacity:0;transform:translateX(30px)}
+.hero-right.in{animation:slideLeft .8s .15s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes slideRight{to{opacity:1;transform:translateX(0)}}
+@keyframes slideLeft{to{opacity:1;transform:translateX(0)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.float-anim{animation:float 4s ease-in-out infinite}
+
+.dash-card{background:var(--bg2);border:1px solid var(--border2);border-radius:18px;overflow:hidden;box-shadow:0 0 60px rgba(0,212,255,0.06),0 30px 60px rgba(0,0,0,0.5)}
+.dash-topbar{background:rgba(0,212,255,0.04);border-bottom:1px solid var(--border);padding:12px 18px;display:flex;align-items:center;gap:7px}
+.tb-dot{width:9px;height:9px;border-radius:50%}
+.tb-title{margin-left:8px;font-size:11px;color:var(--muted2)}
+.dash-body{padding:16px}
+.dash-head{display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.dh-left{display:flex;align-items:center;gap:10px}
+.dh-icon{width:32px;height:32px;background:var(--accent);border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.dh-icon svg{width:16px;height:16px;fill:#000}
+.dh-title{font-size:13px;font-weight:600;color:var(--white)}
+.dh-sub{font-size:10px;color:var(--muted);margin-top:1px}
+.dh-badge{background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.25);color:var(--green);font-size:10px;font-weight:500;padding:4px 10px;border-radius:100px;white-space:nowrap}
+.col-h{display:grid;grid-template-columns:58px 1fr 88px 36px;gap:6px;padding:3px 8px 6px}
+.col-h span{font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted2);font-weight:500}
+.tf-r{display:grid;grid-template-columns:58px 1fr 88px 36px;gap:6px;align-items:center;padding:7px 8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);border-radius:7px;margin-bottom:4px;transition:background .2s}
+.tf-n{font-size:10px;font-weight:500;color:var(--muted)}
+.bar-t{height:3px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden}
+.bar-f{height:100%;border-radius:2px;transition:width 1.2s cubic-bezier(.22,1,.36,1)}
+.sig{font-size:9px;font-weight:500;padding:2px 6px;border-radius:4px;white-space:nowrap;display:inline-block}
+.sb{background:rgba(0,255,136,0.12);color:#4dffaa}
+.sr-sig{background:rgba(255,68,85,0.12);color:#ff7788}
+.sn{background:rgba(255,170,0,0.12);color:#ffcc44}
+.sc{font-size:11px;font-weight:600;text-align:right}
+.glob-r{display:grid;grid-template-columns:58px 1fr 88px 36px;gap:6px;align-items:center;padding:8px;margin-top:6px;background:rgba(0,212,255,0.06);border:1px solid rgba(0,212,255,0.15);border-radius:7px}
+.gl{font-size:10px;font-weight:600;color:var(--accent)}
+.float-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.ftag{font-size:10px;color:var(--muted);background:rgba(255,255,255,0.03);border:1px solid var(--border);padding:3px 10px;border-radius:100px}
+
+/* TICKER */
+.ticker{border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:rgba(0,212,255,0.02);padding:12px 0;overflow:hidden}
+.ticker-inner{display:flex;gap:40px;white-space:nowrap;animation:ticker 22s linear infinite}
+.ticker-item{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+.ticker-item strong{color:var(--white);font-weight:500}
+.ticker-item.up .ticker-chg{color:var(--green)}
+.ticker-item.dn .ticker-chg{color:var(--red)}
+@keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* STATS */
+.stats-section{padding:80px 0}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border)}
+.stat-b{background:var(--bg2);padding:36px 28px;position:relative;overflow:hidden}
+.stat-b::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0;transition:opacity .3s}
+.stat-b:hover::before{opacity:1}
+.stat-num{font-size:44px;font-weight:700;letter-spacing:-0.04em;color:var(--white);line-height:1;margin-bottom:6px}
+.stat-num span{color:var(--accent)}
+.stat-lbl{font-size:13px;color:var(--muted)}
+
+/* FEATURES */
+.feat-section{padding:80px 0}
+.sect-head{text-align:center;margin-bottom:56px}
+.sect-tag{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:500;margin-bottom:10px}
+.sect-h2{font-size:clamp(28px,4vw,48px);font-weight:700;letter-spacing:-0.03em;line-height:1.1;margin-bottom:14px}
+.sect-sub{font-size:15px;color:var(--muted);max-width:500px;margin:0 auto;line-height:1.7}
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:18px;overflow:hidden}
+.feat-c{background:var(--bg2);padding:32px 28px;position:relative;overflow:hidden;transition:background .3s}
+.feat-c::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);transform:scaleX(0);transition:transform .4s}
+.feat-c:hover{background:var(--bg3)}
+.feat-c:hover::after{transform:scaleX(1)}
+.feat-ico{width:44px;height:44px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:18px}
+.fi-b{background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.15)}
+.fi-g{background:rgba(0,255,136,0.1);border:1px solid rgba(0,255,136,0.15)}
+.fi-a{background:rgba(255,170,0,0.1);border:1px solid rgba(255,170,0,0.15)}
+.fi-r{background:rgba(255,68,85,0.1);border:1px solid rgba(255,68,85,0.15)}
+.fi-p{background:rgba(167,139,250,0.1);border:1px solid rgba(167,139,250,0.15)}
+.fi-t{background:rgba(45,212,191,0.1);border:1px solid rgba(45,212,191,0.15)}
+.feat-t{font-size:15px;font-weight:600;margin-bottom:8px;color:var(--white)}
+.feat-d{font-size:13px;color:var(--muted);line-height:1.6}
+
+/* HOW */
+.how-section{padding:80px 0;background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.steps-row{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:48px;position:relative}
+.steps-row::before{content:'';position:absolute;top:28px;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,var(--border2),var(--border2),transparent)}
+.step-c{text-align:center;position:relative}
+.step-num-wrap{width:54px;height:54px;border-radius:50%;background:var(--bg);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;position:relative;z-index:1;font-family:var(--serif);font-size:21px;color:var(--accent);transition:border-color .3s,box-shadow .3s}
+.step-c:hover .step-num-wrap{border-color:var(--accent);box-shadow:0 0 20px rgba(0,212,255,0.2)}
+.step-t{font-size:14px;font-weight:600;margin-bottom:8px}
+.step-d{font-size:13px;color:var(--muted);line-height:1.6}
+
+/* INDICATORS */
+.ind-section{padding:80px 0}
+.ind-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:18px;overflow:hidden;margin-top:40px}
+.ind-head{display:grid;grid-template-columns:180px 160px 1fr 90px;padding:12px 24px;background:rgba(0,0,0,0.3);border-bottom:1px solid var(--border)}
+.ind-head span{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted2);font-weight:500}
+.ind-row{display:grid;grid-template-columns:180px 160px 1fr 90px;padding:16px 24px;border-bottom:1px solid var(--border);align-items:center;transition:background .2s}
+.ind-row:last-child{border-bottom:none}
+.ind-row:hover{background:rgba(0,212,255,0.03)}
+.ind-nm{font-weight:500;color:var(--white);font-size:14px}
+.ind-pm{font-family:monospace;font-size:12px;color:var(--accent);background:rgba(0,212,255,0.08);padding:3px 8px;border-radius:5px;display:inline-block}
+.ind-rl{font-size:12px;color:var(--muted)}
+.pts-bars{display:flex;gap:4px}
+.pb{width:11px;height:11px;border-radius:3px;background:var(--accent)}
+.pb.off{background:rgba(255,255,255,0.08)}
+
+/* PRICING */
+.price-section{padding:100px 0}
+.price-wrap{max-width:500px;margin:52px auto 0;position:relative}
+.price-glow{position:absolute;inset:-40px;background:radial-gradient(circle at 50% 50%,rgba(0,212,255,0.07),transparent 70%);pointer-events:none}
+.price-card{background:var(--bg2);border:1px solid rgba(0,212,255,0.25);border-radius:24px;padding:48px 44px;text-align:center;position:relative;overflow:hidden}
+.price-card::before{content:'';position:absolute;top:0;left:20%;right:20%;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+.pc-tag{display:inline-flex;align-items:center;gap:6px;background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.2);color:var(--accent);font-size:10px;font-weight:600;padding:5px 14px;border-radius:100px;margin-bottom:28px;letter-spacing:.06em;text-transform:uppercase}
+.pc-price{margin-bottom:4px;line-height:1}
+.pc-price .amt{font-size:76px;font-weight:700;letter-spacing:-0.05em;color:var(--white)}
+.pc-price .cur{font-size:30px;vertical-align:super;color:var(--muted)}
+.pc-per{font-size:14px;color:var(--muted);margin-bottom:5px}
+.pc-note{font-size:12px;color:var(--muted2);margin-bottom:36px}
+.pc-list{text-align:left;margin-bottom:36px}
+.pc-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:14px}
+.pc-item:last-child{border-bottom:none}
+.pc-check{width:20px;height:20px;border-radius:50%;flex-shrink:0;background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.2);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--green)}
+.btn-buy{display:block;width:100%;padding:16px;border-radius:12px;background:var(--accent);color:#000;font-weight:700;font-size:16px;font-family:var(--font);letter-spacing:-0.01em;text-decoration:none;border:none;cursor:pointer;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;-webkit-tap-highlight-color:transparent}
+.btn-buy:hover{transform:translateY(-2px);box-shadow:0 10px 32px rgba(0,212,255,0.3)}
+.btn-buy:active{transform:translateY(0)}
+.pc-guarantee{font-size:11px;color:var(--muted2);margin-top:14px}
+
+/* FAQ */
+.faq-section{padding:80px 0;background:var(--bg2);border-top:1px solid var(--border)}
+.faq-wrap{max-width:680px;margin:40px auto 0}
+.faq-item{border-bottom:1px solid var(--border);overflow:hidden}
+.faq-q{display:flex;justify-content:space-between;align-items:center;padding:20px 0;font-size:15px;font-weight:500;cursor:pointer;transition:color .2s;gap:12px}
+.faq-q:hover{color:var(--accent)}
+.faq-arrow{width:26px;height:26px;border:1px solid var(--border2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--muted);transition:all .3s;flex-shrink:0}
+.faq-item.open .faq-arrow{background:var(--accent);border-color:var(--accent);color:#000;transform:rotate(45deg)}
+.faq-a{font-size:14px;color:var(--muted);line-height:1.7;max-height:0;overflow:hidden;transition:max-height .4s cubic-bezier(.22,1,.36,1),padding .3s}
+.faq-item.open .faq-a{max-height:220px;padding-bottom:20px}
+
+/* CTA BAND */
+.cta-band{padding:80px 0;text-align:center;background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%)}
+.cta-h{font-size:clamp(28px,4vw,50px);font-weight:700;letter-spacing:-0.03em;margin-bottom:14px}
+.cta-h span{color:var(--accent);font-family:var(--serif)}
+.cta-sub{font-size:15px;color:var(--muted);margin-bottom:36px}
+
+/* FOOTER */
+footer{border-top:1px solid var(--border);padding:36px 0;text-align:center}
+.foot-logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;margin-bottom:14px}
+.foot-txt{font-size:12px;color:var(--muted2);margin-bottom:5px}
+
+/* SCROLL REVEAL */
+.sr{opacity:0;transform:translateY(28px);transition:opacity .6s cubic-bezier(.22,1,.36,1),transform .6s cubic-bezier(.22,1,.36,1)}
+.sr.in{opacity:1;transform:translateY(0)}
+.sr-d1{transition-delay:.08s}.sr-d2{transition-delay:.16s}.sr-d3{transition-delay:.24s}.sr-d4{transition-delay:.32s}
+
+/* ══════════════════════════════════════
+   RESPONSIVE — TABLETTE 900px
+═══════════════════════════════════════ */
+@media(max-width:900px){
+  .nav-links{display:none}
+  .hero{padding:90px 0 48px}
+  .hero-inner{grid-template-columns:1fr;gap:40px}
+  .hero h1{font-size:clamp(38px,8vw,56px)}
+  .hero-right{order:1;transform:none;opacity:1;animation:none !important}
+  .hero-right.in{opacity:1;transform:none}
+  .hero-left{order:2}
+  .float-anim{animation:none}
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .feat-grid{grid-template-columns:repeat(2,1fr)}
+  .steps-row{grid-template-columns:repeat(2,1fr)}
+  .steps-row::before{display:none}
+  .ind-head,.ind-row{grid-template-columns:1fr 1fr}
+  .ind-head span:nth-child(3),.ind-head span:nth-child(4),.ind-row .ind-rl,.ind-row .pts-bars{display:none}
+  .price-card{padding:40px 32px}
+  .orb1{width:350px;height:350px}
+  .orb2{width:300px;height:300px}
+}
+
+/* ══════════════════════════════════════
+   RESPONSIVE — MOBILE 600px
+═══════════════════════════════════════ */
+@media(max-width:600px){
+  .nav-inner{padding:0 16px}
+  .nav-btn{font-size:12px;padding:7px 14px}
+
+  .hero{padding:80px 0 40px}
+  .hero-inner{padding:0 16px;gap:32px}
+  .hero h1{font-size:clamp(32px,9vw,44px)}
+  .hero-desc{font-size:15px}
+  .hero-cta{flex-direction:column;gap:10px}
+  .btn-main,.btn-out{justify-content:center;width:100%;padding:15px 20px;font-size:15px}
+  .hero-trust{gap:12px}
+  .trust-item{font-size:11px}
+
+  /* dashboard card sur mobile */
+  .col-h,.tf-r,.glob-r{grid-template-columns:52px 1fr 78px 30px}
+  .dash-body{padding:12px}
+  .dh-badge{display:none}
+
+  .wrap{padding:0 16px}
+  .stats-section{padding:56px 0}
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .stat-b{padding:28px 20px}
+  .stat-num{font-size:36px}
+
+  .feat-section{padding:56px 0}
+  .feat-grid{grid-template-columns:1fr}
+  .feat-c{padding:28px 22px}
+  .sect-head{margin-bottom:40px}
+
+  .how-section{padding:56px 0}
+  .steps-row{grid-template-columns:1fr;gap:24px;margin-top:36px}
+  .step-num-wrap{width:46px;height:46px;font-size:18px}
+
+  .ind-section{padding:56px 0}
+  .ind-wrap{border-radius:14px}
+  .ind-head,.ind-row{padding:12px 16px}
+  .ind-nm{font-size:13px}
+
+  .price-section{padding:64px 0}
+  .price-card{padding:32px 22px;border-radius:20px}
+  .pc-price .amt{font-size:60px}
+  .pc-list .pc-item{font-size:13px}
+
+  .faq-section{padding:56px 0}
+  .faq-q{font-size:14px;padding:18px 0}
+
+  .cta-band{padding:56px 0}
+  .cta-band .btn-main{width:auto;padding:14px 28px}
+
+  .orb1{width:280px;height:280px;filter:blur(60px)}
+  .orb2{width:240px;height:240px;filter:blur(60px)}
+  .orb3{display:none}
+  .grid-bg{opacity:0.5}
+}
+
+/* ══════════════════════════════════════
+   RESPONSIVE — TRÈS PETIT 380px
+═══════════════════════════════════════ */
+@media(max-width:380px){
+  .hero h1{font-size:30px}
+  .stat-num{font-size:30px}
+  .price-card{padding:28px 16px}
+  .pc-price .amt{font-size:52px}
+}
+</style>
+</head>
+<body>
+
+<div class="orb-wrap">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+<div class="grid-bg"></div>
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- NAV -->
+<nav id="main-nav">
+  <div class="nav-inner">
+    <a href="#" class="nav-logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 3h2v-2h2v2h2v2h-2v2h-2v-2h-2z"/></svg>
+      </div>
+      <span class="logo-text">MTF<span>Dashboard</span></span>
+    </a>
+    <div class="nav-links">
+      <a href="#features">Fonctionnalités</a>
+      <a href="#how">Comment ça marche</a>
+      <a href="#pricing">Tarif</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <a href="https://fr.tradingview.com/script/HdOkiYB0/" target="_blank" rel="noopener" class="nav-btn">5 € / mois →</a>
+  </div>
+</nav>
+
+<!-- TICKER -->
+<div class="ticker" style="position:relative;z-index:2;margin-top:66px">
+  <div class="ticker-inner" id="ticker-track"></div>
+</div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-left" id="hl">
+      <div class="eyebrow"><div class="eyebrow-dot"></div>Pine Script v5 · TradingView</div>
+      <h1>Lisez le marché<br><em>en un coup d'œil</em><br><span class="line-2">sur 6 timeframes</span></h1>
+      <p class="hero-desc">Un dashboard multi-timeframe qui combine EMA, RSI, MACD et Volume en un score de conviction clair. Décidez plus vite, tradez mieux.</p>
+      <div class="hero-cta">
+        <a href="https://fr.tradingview.com/script/HdOkiYB0/" target="_blank" rel="noopener" class="btn-main btn-buy">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          Obtenir pour 5 €/mois
+        </a>
+        <a href="#features" class="btn-out">Voir les fonctionnalités</a>
+      </div>
+      <div class="hero-trust">
+        <div class="trust-item"><div class="trust-icon g">✓</div>Sans engagement</div>
+        <div class="trust-item"><div class="trust-icon b">⚡</div>Accès immédiat</div>
+        <div class="trust-item"><div class="trust-icon g">↺</div>Mises à jour incluses</div>
+      </div>
+    </div>
+
+    <div class="hero-right float-anim" id="hr">
+      <div class="dash-card">
+        <div class="dash-topbar">
+          <div class="tb-dot" style="background:#ff5f57"></div>
+          <div class="tb-dot" style="background:#ffbd2e"></div>
+          <div class="tb-dot" style="background:#28ca41"></div>
+          <span class="tb-title">TradingView · CAC40 · 1H</span>
+        </div>
+        <div class="dash-body">
+          <div class="dash-head">
+            <div class="dh-left">
+              <div class="dh-icon"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 3h2v-2h2v2h2v2h-2v2h-2v-2h-2z"/></svg></div>
+              <div><div class="dh-title">MTF Dashboard</div><div class="dh-sub">EMA · RSI · MACD · Volume</div></div>
+            </div>
+            <div class="dh-badge">4/6 haussiers</div>
+          </div>
+          <div class="col-h"><span>TF</span><span>Score</span><span>Signal</span><span>Pts</span></div>
+          <div class="tf-r"><span class="tf-n">5 min</span><div class="bar-t"><div class="bar-f" data-w="48" style="background:var(--amber);width:0%"></div></div><span class="sig sn">Neutre —</span><span class="sc" style="color:#ffcc44">+1</span></div>
+          <div class="tf-r"><span class="tf-n">15 min</span><div class="bar-t"><div class="bar-f" data-w="72" style="background:var(--green);width:0%"></div></div><span class="sig sb">Haussier ▲</span><span class="sc" style="color:#4dffaa">+3</span></div>
+          <div class="tf-r"><span class="tf-n">1 heure</span><div class="bar-t"><div class="bar-f" data-w="86" style="background:var(--green);width:0%"></div></div><span class="sig sb">Haussier ▲▲</span><span class="sc" style="color:#4dffaa">+5</span></div>
+          <div class="tf-r"><span class="tf-n">4 heures</span><div class="bar-t"><div class="bar-f" data-w="44" style="background:var(--amber);width:0%"></div></div><span class="sig sn">Neutre —</span><span class="sc" style="color:#ffcc44">0</span></div>
+          <div class="tf-r"><span class="tf-n">Journalier</span><div class="bar-t"><div class="bar-f" data-w="78" style="background:var(--green);width:0%"></div></div><span class="sig sb">Haussier ▲</span><span class="sc" style="color:#4dffaa">+3</span></div>
+          <div class="tf-r"><span class="tf-n">Hebdo</span><div class="bar-t"><div class="bar-f" data-w="28" style="background:var(--red);width:0%"></div></div><span class="sig sr-sig">Baissier ▼</span><span class="sc" style="color:#ff7788">-2</span></div>
+          <div class="glob-r">
+            <span class="gl">Global</span>
+            <div class="bar-t"><div class="bar-f" data-w="62" style="background:var(--accent);width:0%"></div></div>
+            <span class="sig" style="background:rgba(0,212,255,0.12);color:#66ddff">Haussier ▲</span>
+            <span class="sc" style="color:var(--accent)">+10</span>
+          </div>
+          <div class="float-tags">
+            <span class="ftag">EMA 9/21/50</span><span class="ftag">RSI 14</span><span class="ftag">MACD 12/26</span><span class="ftag">Volume ×1.5</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<section class="stats-section">
+  <div class="wrap">
+    <div class="stats-grid sr">
+      <div class="stat-b sr sr-d1"><div class="stat-num">6<span>×</span></div><div class="stat-lbl">Timeframes analysés simultanément</div></div>
+      <div class="stat-b sr sr-d2"><div class="stat-num"><span>±</span>42</div><div class="stat-lbl">Score de conviction global maximum</div></div>
+      <div class="stat-b sr sr-d3"><div class="stat-num">4</div><div class="stat-lbl">Indicateurs combinés par timeframe</div></div>
+      <div class="stat-b sr sr-d4"><div class="stat-num">3</div><div class="stat-lbl">Alertes TradingView préconfigurées</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="feat-section" id="features">
+  <div class="wrap">
+    <div class="sect-head sr">
+      <div class="sect-tag">Fonctionnalités</div>
+      <h2 class="sect-h2">Conçu pour les traders sérieux</h2>
+      <p class="sect-sub">Chaque indicateur est calibré pour apporter une information unique, sans redondance ni bruit visuel.</p>
+    </div>
+    <div class="feat-grid sr">
+      <div class="feat-c"><div class="feat-ico fi-b">⏱</div><div class="feat-t">6 Timeframes configurables</div><div class="feat-d">Du 1 minute à la semaine. Tous les horizons temporels sont modifiables dans les réglages.</div></div>
+      <div class="feat-c"><div class="feat-ico fi-g">📈</div><div class="feat-t">Triple EMA 9 / 21 / 50</div><div class="feat-d">Score d'alignement de tendance : croisements EMA rapide/médiane/lente pondérés automatiquement.</div></div>
+      <div class="feat-c"><div class="feat-ico fi-a">⚡</div><div class="feat-t">RSI avec zones dynamiques</div><div class="feat-d">Surachat, survente et zones neutres traduits en signal +1 / -1 / 0 par timeframe.</div></div>
+      <div class="feat-c"><div class="feat-ico fi-p">〰</div><div class="feat-t">MACD double signal</div><div class="feat-d">Signal fort (±2) si MACD est de part et d'autre du zéro, signal faible (±1) sinon.</div></div>
+      <div class="feat-c"><div class="feat-ico fi-t">🔊</div><div class="feat-t">Volume relatif confirmateur</div><div class="feat-d">Volume > 150% de la SMA 20 = signal de conviction supplémentaire (+1).</div></div>
+      <div class="feat-c"><div class="feat-ico fi-r">🔔</div><div class="feat-t">3 alertes intégrées</div><div class="feat-d">Signal global fort haussier, signal global fort baissier, journalier haussier — prêtes à activer.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how-section" id="how">
+  <div class="wrap">
+    <div class="sect-head sr">
+      <div class="sect-tag">Méthodologie</div>
+      <h2 class="sect-h2">Un score, pas une opinion</h2>
+      <p class="sect-sub">Objectif, reproductible, instantané. Aucune subjectivité dans la lecture du signal.</p>
+    </div>
+    <div class="steps-row sr">
+      <div class="step-c"><div class="step-num-wrap">1</div><div class="step-t">Collecte multi-TF</div><div class="step-d">Les données de chaque timeframe sont récupérées indépendamment via request.security.</div></div>
+      <div class="step-c"><div class="step-num-wrap">2</div><div class="step-t">Calcul des 4 scores</div><div class="step-d">EMA, RSI, MACD et Volume produisent chacun un score partiel sur chaque horizon.</div></div>
+      <div class="step-c"><div class="step-num-wrap">3</div><div class="step-t">Agrégation globale</div><div class="step-d">Les scores partiels sont additionnés pour produire un score de -42 à +42.</div></div>
+      <div class="step-c"><div class="step-num-wrap">4</div><div class="step-t">Signal lisible</div><div class="step-d">Baissier fort / Baissier / Neutre / Haussier / Haussier fort — avec code couleur.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- INDICATORS -->
+<section class="ind-section">
+  <div class="wrap">
+    <div class="sect-head sr" style="text-align:left">
+      <div class="sect-tag">Composition</div>
+      <h2 class="sect-h2">4 indicateurs, 1 tableau</h2>
+    </div>
+    <div class="ind-wrap sr">
+      <div class="ind-head"><span>Indicateur</span><span>Paramètres</span><span>Rôle</span><span>Poids max</span></div>
+      <div class="ind-row"><div class="ind-nm">Triple EMA</div><div><span class="ind-pm">9 / 21 / 50</span></div><div class="ind-rl">Alignement directionnel de la tendance</div><div class="pts-bars"><span class="pb"></span><span class="pb"></span><span class="pb"></span></div></div>
+      <div class="ind-row"><div class="ind-nm">RSI</div><div><span class="ind-pm">14 · 70 / 30</span></div><div class="ind-rl">Momentum et zones de retournement</div><div class="pts-bars"><span class="pb"></span><span class="pb off"></span><span class="pb off"></span></div></div>
+      <div class="ind-row"><div class="ind-nm">MACD</div><div><span class="ind-pm">12 / 26 / 9</span></div><div class="ind-rl">Croisement signal + position au zéro</div><div class="pts-bars"><span class="pb"></span><span class="pb"></span><span class="pb off"></span></div></div>
+      <div class="ind-row"><div class="ind-nm">Volume relatif</div><div><span class="ind-pm">SMA 20 · ×1.5</span></div><div class="ind-rl">Confirmation de la force du mouvement</div><div class="pts-bars"><span class="pb"></span><span class="pb off"></span><span class="pb off"></span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="price-section" id="pricing">
+  <div class="wrap">
+    <div class="sect-head sr">
+      <div class="sect-tag">Tarif</div>
+      <h2 class="sect-h2">Simple et transparent</h2>
+      <p class="sect-sub">Un accès complet à l'indicateur, sans surprise, sans engagement.</p>
+    </div>
+    <div class="price-wrap sr">
+      <div class="price-glow"></div>
+      <div class="price-card">
+        <div class="pc-tag">✦ Accès complet</div>
+        <div class="pc-price"><span class="cur">€</span><span class="amt">5</span></div>
+        <div class="pc-per">par mois</div>
+        <div class="pc-note">Résiliable à tout moment · Sans engagement</div>
+        <div class="pc-list">
+          <div class="pc-item"><div class="pc-check">✓</div>Dashboard MTF complet (6 timeframes)</div>
+          <div class="pc-item"><div class="pc-check">✓</div>EMA · RSI · MACD · Volume combinés</div>
+          <div class="pc-item"><div class="pc-check">✓</div>Score de conviction de -42 à +42</div>
+          <div class="pc-item"><div class="pc-check">✓</div>3 alertes TradingView préconfigurées</div>
+          <div class="pc-item"><div class="pc-check">✓</div>Tous paramètres personnalisables</div>
+          <div class="pc-item"><div class="pc-check">✓</div>Compatible actions, indices, crypto, forex</div>
+          <div class="pc-item"><div class="pc-check">✓</div>Mises à jour incluses à vie</div>
+        </div>
+        <a href="https://fr.tradingview.com/script/HdOkiYB0/" target="_blank" rel="noopener" class="btn-buy">Accéder à l'indicateur →</a>
+        <div class="pc-guarantee">Paiement sécurisé · Accès TradingView sous 24h</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="faq-section" id="faq">
+  <div class="wrap">
+    <div class="sect-head sr">
+      <div class="sect-tag">FAQ</div>
+      <h2 class="sect-h2">Questions fréquentes</h2>
+    </div>
+    <div class="faq-wrap sr">
+      <div class="faq-item"><div class="faq-q">Faut-il un abonnement TradingView payant ?<span class="faq-arrow">+</span></div><div class="faq-a">Non, l'indicateur fonctionne sur le plan gratuit de TradingView. Un plan Essential ou supérieur est recommandé pour utiliser les alertes en continu sans expiration.</div></div>
+      <div class="faq-item"><div class="faq-q">Sur quels marchés fonctionne le dashboard ?<span class="faq-arrow">+</span></div><div class="faq-a">Le dashboard est compatible avec tous les marchés disponibles sur TradingView : actions, indices (CAC40, S&P500…), cryptomonnaies, forex et matières premières.</div></div>
+      <div class="faq-item"><div class="faq-q">Puis-je personnaliser les timeframes et paramètres ?<span class="faq-arrow">+</span></div><div class="faq-a">Oui, absolument. Les 6 timeframes, les longueurs EMA, RSI, MACD et les seuils de volume sont tous modifiables dans le panneau de réglages de l'indicateur.</div></div>
+      <div class="faq-item"><div class="faq-q">Comment accéder à l'indicateur après paiement ?<span class="faq-arrow">+</span></div><div class="faq-a">Vous recevez une invitation sur votre compte TradingView dans les 24h. L'indicateur apparaît dans votre bibliothèque de scripts sous "Scripts invités" et s'ajoute au graphique en un clic.</div></div>
+      <div class="faq-item"><div class="faq-q">L'indicateur génère-t-il des signaux d'achat/vente automatiques ?<span class="faq-arrow">+</span></div><div class="faq-a">Non. Le dashboard est un outil d'aide à la décision qui fournit un score objectif. L'interprétation et la décision finale restent entièrement à votre discrétion.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA BAND -->
+<section class="cta-band">
+  <div class="wrap sr">
+    <h2 class="cta-h">Prêt à trader avec <span>clarté</span> ?</h2>
+    <p class="cta-sub">Rejoignez les traders qui lisent le marché sur 6 horizons à la fois.</p>
+    <a href="https://fr.tradingview.com/script/HdOkiYB0/" target="_blank" rel="noopener" class="btn-main btn-buy" style="display:inline-flex">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      Démarrer pour 5 € / mois
+    </a>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="wrap">
+    <a href="#" class="foot-logo">
+      <div class="logo-mark" style="width:28px;height:28px;border-radius:7px"><svg viewBox="0 0 24 24" style="width:14px;height:14px" fill="white"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 3h2v-2h2v2h2v2h-2v2h-2v-2h-2z"/></svg></div>
+      <span style="font-weight:600;font-size:14px;color:var(--white)">MTF<span style="color:var(--accent)">Dashboard</span></span>
+    </a>
+    <p class="foot-txt">Indicateur Pine Script v5 pour TradingView · © 2026</p>
+    <p class="foot-txt" style="font-size:11px">Les performances passées ne préjugent pas des performances futures. Le trading implique des risques.</p>
+  </div>
+</footer>
+
+<script>
+// CURSOR — desktop uniquement
+const isMobile = window.matchMedia('(hover: none)').matches;
+if(!isMobile){
+  const cursor=document.getElementById('cursor');
+  const ring=document.getElementById('cursor-ring');
+  let mx=0,my=0,rx=0,ry=0;
+  document.addEventListener('mousemove',e=>{
+    mx=e.clientX;my=e.clientY;
+    cursor.style.left=mx+'px';cursor.style.top=my+'px';
+  });
+  (function animRing(){
+    rx+=(mx-rx)*0.12;ry+=(my-ry)*0.12;
+    ring.style.left=rx+'px';ring.style.top=ry+'px';
+    requestAnimationFrame(animRing);
+  })();
+  document.querySelectorAll('a,button,.faq-q').forEach(el=>{
+    el.addEventListener('mouseenter',()=>{cursor.style.width='20px';cursor.style.height='20px';ring.style.width='50px';ring.style.height='50px'});
+    el.addEventListener('mouseleave',()=>{cursor.style.width='12px';cursor.style.height='12px';ring.style.width='36px';ring.style.height='36px'});
+  });
+  document.body.style.cursor='none';
+}
+
+// TICKER
+const assets=[
+  {n:'CAC40',p:'7 842',c:'+1.2%',up:true},{n:'S&P500',p:'5 218',c:'+0.8%',up:true},
+  {n:'EURUSD',p:'1.0742',c:'-0.3%',up:false},{n:'BTCUSD',p:'68 420',c:'+2.4%',up:true},
+  {n:'NASDAQ',p:'18 391',c:'+1.1%',up:true},{n:'GOLD',p:'2 318',c:'+0.5%',up:true},
+  {n:'DAX',p:'18 204',c:'-0.2%',up:false},{n:'OIL',p:'82.40',c:'+0.9%',up:true},
+];
+const track=document.getElementById('ticker-track');
+const tHtml=assets.map(a=>`<div class="ticker-item ${a.up?'up':'dn'}"><strong>${a.n}</strong> ${a.p} <span class="ticker-chg">${a.c}</span></div>`).join('');
+track.innerHTML=tHtml+tHtml;
+
+// NAV scroll
+window.addEventListener('scroll',()=>{
+  document.getElementById('main-nav').classList.toggle('scrolled',window.scrollY>40);
+},{passive:true});
+
+// HERO animate
+setTimeout(()=>{
+  document.getElementById('hl').classList.add('in');
+  document.getElementById('hr').classList.add('in');
+  setTimeout(()=>{
+    document.querySelectorAll('.bar-f').forEach(b=>{b.style.width=b.dataset.w+'%'});
+  },500);
+},120);
+
+// SCROLL REVEAL
+const srObs=new IntersectionObserver((entries)=>{
+  entries.forEach((e,i)=>{
+    if(e.isIntersecting){
+      setTimeout(()=>e.target.classList.add('in'),i*50);
+      srObs.unobserve(e.target);
+    }
+  });
+},{threshold:0.07});
+document.querySelectorAll('.sr').forEach(el=>srObs.observe(el));
+
+// FAQ
+document.querySelectorAll('.faq-q').forEach(q=>{
+  q.addEventListener('click',()=>{
+    const item=q.parentElement;
+    const open=item.classList.contains('open');
+    document.querySelectorAll('.faq-item').forEach(i=>i.classList.remove('open'));
+    if(!open)item.classList.add('open');
+  });
+});
+</script>
+</body>
+</html>
